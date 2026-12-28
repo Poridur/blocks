@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<body style="margin:0;background:#000">
+<canvas id="c"></canvas>
+<script type="module">
+// Zeichnet das App-Logo mit denselben Steinen wie im Spiel. Aufruf: icon.html?size=512
+import { tileSprite } from '../src/render.js';
+const params = new URLSearchParams(location.search);
+const N = +params.get('size') || 512;
+// Android schneidet Icons teils kreisförmig zu: Variante „maskable“ mit verkleinertem Motiv.
+const MASKABLE = params.has('maskable');
+const cv = document.getElementById('c'); cv.width = cv.height = N;
+const c = cv.getContext('2d');
+const u = N / 1024; // Entwurf auf 1024er-Raster
+
+// Filz-Hintergrund
+const bg = c.createRadialGradient(512 * u, 380 * u, 60 * u, 512 * u, 512 * u, 760 * u);
+bg.addColorStop(0, '#2c6b52'); bg.addColorStop(0.55, '#15392b'); bg.addColorStop(1, '#0a1d16');
+c.fillStyle = bg; c.fillRect(0, 0, N, N);
+// feine Diagonal-Textur
+c.globalAlpha = 0.05; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, 2 * u);
+for (let k = -N; k < N * 2; k += 14 * u) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k - N, N); c.stroke(); }
+c.globalAlpha = 1;
+
+if (MASKABLE) { c.translate(N / 2, N / 2); c.scale(0.74, 0.74); c.translate(-N / 2, -N / 2); }
+const S = 136 * u, ox = (1024 * u - 6 * S) / 2;
+// Steine eines Teils liegen dicht an dicht (Sprite-Rand wird überdeckt), damit das Teil als Einheit wirkt.
+const d = S * 0.035;
+const tile = (col, row, color, y0 = 0) => c.drawImage(tileSprite(color, S + 2 * d), ox + col * S - d, y0 + row * S - d, S + 2 * d, S + 2 * d);
+// Farben: 0 Koralle, 1 Saphir, 2 Rubin, 3 Bernstein, 4 Kupfer, 5 Amethyst, 6 Jade, 7 Aquamarin, 8 Smaragd
+const base = 1024 * u - 140 * u - 2 * S;
+// Stapel unten aus ganzen Spielteilen, mit Lücke, in die das L passt:
+// Rubin 2×2 links, Saphir-3er oben rechts, Smaragd-2er unten rechts.
+const pieces = [
+  { color: 2, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  { color: 1, cells: [[3, 0], [4, 0], [5, 0]] },
+  { color: 8, cells: [[4, 1], [5, 1]] },
+];
+for (const p of pieces) {
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 18 * u; c.shadowOffsetY = 8 * u;
+  p.cells.forEach(([col, row]) => tile(col, row, p.color, base));
+  c.restore();
+}
+// Zielschatten in der Lücke
+c.fillStyle = 'rgba(243,223,162,0.16)';
+[[2, 0], [2, 1], [3, 1]].forEach(([col, row]) => c.fillRect(ox + col * S + 6 * u, base + row * S + 6 * u, S - 12 * u, S - 12 * u));
+// Teil (Bernstein-L) schwebt über der Lücke, mit weichem Schatten
+c.save();
+c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 40 * u; c.shadowOffsetY = 24 * u;
+const top = 190 * u;
+[[2, 0], [2, 1], [3, 1]].forEach(([col, row]) => tile(col, row, 3, top));
+c.restore();
+document.title = 'ready';
+</script>

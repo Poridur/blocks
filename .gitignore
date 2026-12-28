@@ -1,0 +1,4 @@
+node_modules/
+.kybernetes/
+.claude/
+.DS_Store

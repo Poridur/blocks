@@ -1,0 +1,16 @@
+{
+  "name": "blockpuzzle-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "icons": "node tools/make-icons.mjs",
+    "serve": "python3 -m http.server 8080"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  },
+  "license": "GPL-3.0-or-later",
+  "description": "Ruhiges Block-Puzzle als Offline-Web-App für das iPad",
+  "author": "Poridur"
+}
