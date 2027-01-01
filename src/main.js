@@ -20,7 +20,6 @@ function freshGame(prev = {}) {
     games: prev.games || 0,
     sound: prev.sound !== undefined ? prev.sound : true,
     extras: prev.extras !== undefined ? prev.extras : true,
-    floatAbove: prev.floatAbove !== undefined ? prev.floatAbove : true,
     combo: 0,
     over: false,
   };
@@ -58,6 +57,10 @@ const tilesCanvas = document.getElementById('tiles');
 const tctx = tilesCanvas.getContext('2d');
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+// Eigene Ebene über der ganzen Seite für das gezogene Teil – sonst verschwindet es unter der Kopfzeile.
+const liftCanvas = document.getElementById('lift');
+const lctx = liftCanvas.getContext('2d');
+let liftDrawn = false;
 let cur = ctx;            // Ziel-Ebene für drawTile/drawShape
 let tilesDirty = true;    // Steine-Ebene neu malen?
 let slotKey = '';         // welche Ablage-Plätze gerade von Animationen belegt sind
@@ -79,6 +82,8 @@ function layout() {
   const dpr = window.devicePixelRatio || 1;
   const W = stage.clientWidth, H = stage.clientHeight;
   for (const cv of [canvas, tilesCanvas, bgCanvas]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  liftCanvas.width = Math.round(window.innerWidth * dpr); liftCanvas.height = Math.round(window.innerHeight * dpr);
+  liftDrawn = true;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   tilesDirty = true;
@@ -218,21 +223,13 @@ function shapeImage(shape) {
   return { cv, pad, w, h };
 }
 
-// Lage des gezogenen Teils. Es wächst beim Anheben auf Brettgröße. Auf dem Touchscreen gibt es zwei Arten
-// (Einstellung „Teil schwebt über dem Finger“):
-// – an (Standard): Das Teil schwebt komplett über dem Finger, waagerecht mittig.
-// – aus: Das Teil bleibt am Anfasspunkt und hebt sich nur ein kleines Stück an.
-const LIFT = 1.4;  // Anheben bei „aus“, in Feldern
-const FLOAT = 1.1; // Abstand Fingerspitze – Unterkante bei „an“, in Feldern
+// Lage des gezogenen Teils. Es wächst beim Anheben auf Brettgröße, und zwar um den Anfasspunkt herum:
+// Die Stelle des Teils, die man berührt hat, bleibt immer genau unter dem Finger.
 function dragPos(d = drag, now = performance.now()) {
   const sz = shapeSize(d.shape);
   const k = ease(Math.min(1, (now - d.t0) / 150));
   const s = d.fromS + (L.cell - d.fromS) * k;
-  const ax = d.px - d.relX * sz.cols * s, ay = d.py - d.relY * sz.rows * s;
-  if (!d.touch) return { x: ax, y: ay, s };
-  if (state.floatAbove === false) return { x: ax, y: ay - LIFT * L.cell * k, s };
-  const tx = d.px - (sz.cols * s) / 2, ty = d.py - sz.rows * s - FLOAT * L.cell;
-  return { x: ax + (tx - ax) * k, y: ay + (ty - ay) * k, s };
+  return { x: d.px - d.relX * sz.cols * s, y: d.py - d.relY * sz.rows * s, s };
 }
 
 function draw() {
@@ -254,11 +251,18 @@ function draw() {
   for (const a of anims) a.draw(Math.min(1, Math.max(0, (now - a.start - (a.delay || 0)) / a.dur)), now);
   drawParticles(now);
 
-  if (drag) {
-    // Teil samt Schatten wurde beim Anheben einmal vorgerendert; hier nur noch kopieren.
-    const p = dragPos(drag, now);
-    const img = drag.img, k2 = p.s / L.cell;
-    ctx.drawImage(img.cv, p.x - img.pad * k2, p.y - img.pad * k2, img.w * k2, img.h * k2);
+  if (liftDrawn || drag) {
+    const r = canvas.getBoundingClientRect();
+    lctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
+    lctx.clearRect(0, 0, liftCanvas.width, liftCanvas.height);
+    liftDrawn = false;
+    if (drag) {
+      // Teil samt Schatten wurde beim Anheben einmal vorgerendert; hier nur noch kopieren.
+      const p = dragPos(drag, now);
+      const img = drag.img, k2 = p.s / L.cell;
+      lctx.drawImage(img.cv, r.left + p.x - img.pad * k2, r.top + p.y - img.pad * k2, img.w * k2, img.h * k2);
+      liftDrawn = true;
+    }
   }
 
   // Punkteanzeige zählt sanft hoch – die Zahl wird höchstens alle 60 ms neu gesetzt (spart Neuberechnungen der Seite).
@@ -599,7 +603,6 @@ $confirm.addEventListener('close', () => {
 document.getElementById('btn-menu').addEventListener('click', () => {
   document.getElementById('sound-toggle').checked = state.sound;
   document.getElementById('extras-toggle').checked = state.extras !== false;
-  document.getElementById('float-toggle').checked = state.floatAbove !== false;
   updater.refreshVersion();
   document.getElementById('stats').textContent = `Gespielte Partien: ${state.games || 0}`;
   $menu.returnValue = '';
@@ -609,7 +612,6 @@ $menu.addEventListener('close', () => {
   if ($menu.returnValue !== 'save') return;
   state.sound = document.getElementById('sound-toggle').checked;
   state.extras = document.getElementById('extras-toggle').checked;
-  state.floatAbove = document.getElementById('float-toggle').checked;
   save();
 });
 

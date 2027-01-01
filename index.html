@@ -43,12 +43,12 @@
   </header>
 
   <main id="stage"><canvas id="bg"></canvas><canvas id="tiles"></canvas><canvas id="game"></canvas></main>
+  <canvas id="lift" aria-hidden="true"></canvas>
 
   <dialog id="menu" autofocus>
     <form method="dialog">
       <h2>Einstellungen</h2>
       <label class="check"><input id="sound-toggle" type="checkbox" checked> Klang</label>
-      <label class="check"><input id="float-toggle" type="checkbox" checked> Teil schwebt über dem Finger</label>
       <label class="check"><input id="extras-toggle" type="checkbox" checked> Extra-Boni</label>
       <p class="hint">Combo: Räumst du mehrmals direkt hintereinander ab, gibt es +100, +200, … extra. Leeres Brett: +1000.</p>
       <div class="update">
