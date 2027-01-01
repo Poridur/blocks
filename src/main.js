@@ -608,11 +608,26 @@ document.getElementById('btn-menu').addEventListener('click', () => {
   $menu.returnValue = '';
   $menu.showModal();
 });
+const $confirmReset = document.getElementById('confirm-reset');
 $menu.addEventListener('close', () => {
+  if ($menu.returnValue === 'reset-scores') {
+    $confirmReset.returnValue = '';
+    $confirmReset.showModal();
+    return;
+  }
   if ($menu.returnValue !== 'save') return;
   state.sound = document.getElementById('sound-toggle').checked;
   state.extras = document.getElementById('extras-toggle').checked;
   save();
+});
+
+// Bestenliste löschen – die laufende Partie zählt danach wie gewohnt.
+$confirmReset.addEventListener('close', () => {
+  if ($confirmReset.returnValue !== 'ok') return;
+  state.scores = [];
+  state.lastEntry = null;
+  save();
+  requestDraw(); // Rekordanzeige aktualisieren
 });
 
 // Erster Start: einmalig einen bisherigen Highscore übernehmen.

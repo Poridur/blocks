@@ -57,6 +57,7 @@
       </div>
       <p class="hint" id="update-msg"></p>
       <div class="stats" id="stats"></div>
+      <div class="reset-row"><button value="reset-scores">Bestenliste löschen</button></div>
       <div class="actions">
         <button value="cancel" class="ghost">Schließen</button>
         <button value="save" id="menu-save">Speichern</button>
@@ -103,6 +104,17 @@
       <div class="actions">
         <button value="cancel" class="ghost">Abbrechen</button>
         <button value="ok">Neu starten</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-reset">
+    <form method="dialog">
+      <h2>Bestenliste löschen?</h2>
+      <p class="hint">Alle Highscores werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
+      <div class="actions">
+        <button value="cancel" class="ghost">Abbrechen</button>
+        <button value="ok">Löschen</button>
       </div>
     </form>
   </dialog>

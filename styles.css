@@ -102,6 +102,11 @@ dialog h2 {
 .hint { font-size: 17px; color: var(--muted); line-height: 1.5; margin: 12px 0; }
 .check { display: flex; align-items: center; margin: 14px 0; font-size: 21px; }
 .check input { width: 24px; height: 24px; margin: 0 12px 0 0; accent-color: var(--gold-deep); }
+.reset-row { text-align: center; margin-top: 10px; }
+.reset-row button {
+  font-family: var(--num); font-weight: 600; font-size: 16px; padding: 9px 16px; border-radius: 999px; cursor: pointer;
+  background: transparent; color: #f0a99a; border: 1px solid rgba(240,169,154,.55);
+}
 .stats { font-size: 16px; color: var(--muted); margin-top: 14px; line-height: 1.6; text-align: center; }
 .actions { display: flex; justify-content: center; margin-top: 24px; }
 .actions button + button { margin-left: 12px; }
