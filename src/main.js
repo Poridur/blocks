@@ -82,8 +82,7 @@ function layout() {
   const dpr = window.devicePixelRatio || 1;
   const W = stage.clientWidth, H = stage.clientHeight;
   for (const cv of [canvas, tilesCanvas, bgCanvas]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  liftCanvas.width = Math.round(window.innerWidth * dpr); liftCanvas.height = Math.round(window.innerHeight * dpr);
-  liftDrawn = true;
+  syncLift(dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   tilesDirty = true;
@@ -115,7 +114,18 @@ function layout() {
   drawBackground();
   draw();
 }
-if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
+// Die obere Ebene nach ihrer tatsächlich angezeigten Größe ausrichten. Beim Drehen meldet iOS
+// window.innerWidth/innerHeight teils noch mit alten Werten – dann wäre das Bild verzerrt und
+// das gezogene Teil läge unten/seitlich außerhalb des Bildschirms.
+function syncLift(dpr = window.devicePixelRatio || 1) {
+  const w = Math.round(liftCanvas.clientWidth * dpr), h = Math.round(liftCanvas.clientHeight * dpr);
+  if (liftCanvas.width !== w || liftCanvas.height !== h) { liftCanvas.width = w; liftCanvas.height = h; }
+  liftDrawn = true;
+}
+if (window.ResizeObserver) {
+  new ResizeObserver(layout).observe(stage);
+  new ResizeObserver(() => { syncLift(); requestDraw(); }).observe(liftCanvas);
+}
 else {
   // ältere Safari-Versionen: auf Fenstergröße und Drehen reagieren
   const relayout = () => setTimeout(layout, 50);
@@ -248,19 +258,25 @@ function draw() {
   ctx.clearRect(0, 0, L.W, L.H);
   drawGhost();
 
-  for (const a of anims) a.draw(Math.min(1, Math.max(0, (now - a.start - (a.delay || 0)) / a.dur)), now);
+  const progress = (a) => Math.min(1, Math.max(0, (now - a.start - (a.delay || 0)) / a.dur));
+  let liftAnims = false;
+  for (const a of anims) { if (a.lift) liftAnims = true; else a.draw(progress(a), now); }
   drawParticles(now);
 
-  if (liftDrawn || drag) {
-    const r = canvas.getBoundingClientRect();
+  // Obere Ebene (über der Kopfzeile): gezogenes Teil und Punkte-Texte.
+  if (liftDrawn || drag || liftAnims) {
+    if (drag) syncLift(L.dpr);
+    const r = canvas.getBoundingClientRect(), lr = liftCanvas.getBoundingClientRect();
     lctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
     lctx.clearRect(0, 0, liftCanvas.width, liftCanvas.height);
+    lctx.translate(r.left - lr.left, r.top - lr.top); // Spielfeld-Koordinaten wie auf den anderen Ebenen
     liftDrawn = false;
+    for (const a of anims) if (a.lift) { a.draw(progress(a), now, lctx); liftDrawn = true; }
     if (drag) {
       // Teil samt Schatten wurde beim Anheben einmal vorgerendert; hier nur noch kopieren.
       const p = dragPos(drag, now);
       const img = drag.img, k2 = p.s / L.cell;
-      lctx.drawImage(img.cv, r.left + p.x - img.pad * k2, r.top + p.y - img.pad * k2, img.w * k2, img.h * k2);
+      lctx.drawImage(img.cv, p.x - img.pad * k2, p.y - img.pad * k2, img.w * k2, img.h * k2);
       liftDrawn = true;
     }
   }
@@ -385,14 +401,15 @@ function animText(text, x, y, size, { color = '#fff8e6', font = 'Avenir Next, sy
   c.fillText(text, w / 2, h / 2 + size * 0.06);
   c.fillStyle = color;
   c.fillText(text, w / 2, h / 2);
+  // Auf der oberen Ebene, damit Punkte aus der obersten Reihe nicht unter der Kopfzeile verschwinden.
   anims.push({
-    start: performance.now(), dur,
-    draw: (t) => {
+    start: performance.now(), dur, lift: true,
+    draw: (t, now, g) => {
       const sc = t < 0.15 ? 0.6 + (t / 0.15) * 0.4 : 1;
       const ty = y - ease(t) * L.cell * rise;
-      ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
-      ctx.drawImage(cv, x - (w * sc) / 2, ty - (h * sc) / 2, w * sc, h * sc);
-      ctx.globalAlpha = 1;
+      g.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+      g.drawImage(cv, x - (w * sc) / 2, ty - (h * sc) / 2, w * sc, h * sc);
+      g.globalAlpha = 1;
     },
   });
 }
